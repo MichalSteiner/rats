@@ -1079,8 +1079,15 @@ class SystemParametersComposite(parautils.CalculationTransitLength,
                                            CompositeTableRow= CompositeTableRow)
         
         
+        for ind, FullTablePlanetRow in FullTablePlanet.iterrows():
+            self.Ephemeris._load_values_from_FullTable(FullTablePlanetRow= FullTablePlanetRow,
+                                                       CompositeTableRow= CompositeTableRow)
+
+            self.Ephemeris.print_values()
         
-        logger.info('Calculated most precise ephemeris to current date.')
+                
+        
+        
         self.Ephemeris = self.EphemerisPlanet.find_most_precise()
         logger.info('    In case of needing different set, either manual set:')
         logger.info('        self.Ephemeris = self.EphemerisPlanet[ind]')
@@ -1090,13 +1097,7 @@ class SystemParametersComposite(parautils.CalculationTransitLength,
         logger.info('    or:')
         logger.info('        self.Ephemeris = self.EphemerisPlanet.find_most_precise(night = observed_night)')
         logger.info('            which will take into account most precise ephemeris for given night')
-        
-        for ind, FullTablePlanetRow in FullTablePlanet.iterrows():
-            self.Ephemeris._load_values_from_FullTable(FullTablePlanetRow= FullTablePlanetRow,
-                                                       CompositeTableRow= CompositeTableRow)
-
-            self.Ephemeris.print_values()
-            
+        logger.info('Calculated most precise ephemeris to current date.')
         self._update_contact_points(
             force_recalculate= False
             )

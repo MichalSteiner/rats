@@ -725,6 +725,7 @@ class CalculationTransitLength:
                             ls='--',
                             color_full='darkgreen',
                             color_partial='goldenrod',
+                            axis = 'horizontal',
                             ):
         """
         Add contact points to given artist as horizontal line. 
@@ -740,16 +741,27 @@ class CalculationTransitLength:
         color_partial : str, optional
             Color of the contact points for T1 and T4 contact points, by default 'goldenrod'
         """
-        ax.axhline(self.Ephemeris.contact_T1.data, ls=ls,
-                   color=color_partial)  # type:ignore
-        ax.axhline(self.Ephemeris.contact_T2.data, ls=ls,
-                   color=color_full)  # type:ignore
-        ax.axhline(self.Ephemeris.contact_T3.data, ls=ls,
-                   color=color_full)  # type:ignore
-        ax.axhline(self.Ephemeris.contact_T4.data, ls=ls,
-                   color=color_partial)  # type:ignore
-
+        if axis == 'horizontal':
+            ax.axhline(self.Ephemeris.contact_T1.data, ls=ls,
+                    color=color_partial)  # type:ignore
+            ax.axhline(self.Ephemeris.contact_T2.data, ls=ls,
+                    color=color_full)  # type:ignore
+            ax.axhline(self.Ephemeris.contact_T3.data, ls=ls,
+                    color=color_full)  # type:ignore
+            ax.axhline(self.Ephemeris.contact_T4.data, ls=ls,
+                    color=color_partial)  # type:ignore
+        elif axis == 'vertical':
+            ax.axvline(self.Ephemeris.contact_T1.data, ls=ls,
+                    color=color_partial)  # type:ignore
+            ax.axvline(self.Ephemeris.contact_T2.data, ls=ls,
+                    color=color_full)  # type:ignore
+            ax.axvline(self.Ephemeris.contact_T3.data, ls=ls,
+                    color=color_full)  # type:ignore
+            ax.axvline(self.Ephemeris.contact_T4.data, ls=ls,
+                    color=color_partial)  # type:ignore
         return
+
+
 
     def _find_transit(self,
                       phase: NDDataArray) -> tuple[bool, bool]:

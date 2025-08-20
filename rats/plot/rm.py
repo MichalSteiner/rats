@@ -50,16 +50,29 @@ import os
 import numpy as np
 import seaborn as sns
 import matplotlib.pyplot as plt
+import matplotlib as mpl
 from matplotlib import patheffects as pe
 from matplotlib.widgets import Button
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 
 import astropy.nddata
+import astropy.units as u
 import specutils as sp
-
+import arviz as az
 import rats.spectra_manipulation as sm
 
-# %% Plotting RV plot during transit
+
+# Set it as default
+# First create your modified palette
+palette = list(sns.color_palette('colorblind'))
+palette[2] = sns.color_palette('dark')[2]
+
+# Set it as default
+sns.set_palette(palette)
+
+# %%
+
+
 def plot_RV(spectrum_list: sp.SpectrumList):
     """
     Plot all RV from the spectrum list header.
@@ -72,7 +85,7 @@ def plot_RV(spectrum_list: sp.SpectrumList):
         Spectrum list from which to draw the RV. Requires the spectrum to hold the header and its RV and RV ERROR keywords. Furthermore it requires the Phase key to be calculated beforehand.
     """
 
-    fig, ax = plt.subplots(1)
+    fig, ax = plt.subplots(1, figsize=(12, 8))
 
     for ind, night in enumerate(np.unique([item.meta['Night'] for item in spectrum_list])):
         sublist = sm.get_sublist(spectrum_list, 'Night', night)
@@ -87,18 +100,22 @@ def plot_RV(spectrum_list: sp.SpectrumList):
             rv,
             rv_error,
             fmt='.',
-            alpha=0.6,
+            alpha=0.7,
             label=f'{sublist[0].meta["instrument"]} : {night}'
         )
 
-    ax.legend()
-    ax.set_xlabel('Phase [1]')
+    ax.legend(fontsize=12)
+    ax.set_xlabel('Phase [unitless]')
     ax.set_ylabel('Radial velocity [km/s]')
 
     os.makedirs(f'./figures/whitemode_normal/RV_plot',
                 mode=0o777,
                 exist_ok=True
                 )
+
+    fig.tight_layout()
+    fig.savefig('./figures/whitemode_normal/RV_plot/RV_plot.pdf',
+                bbox_inches='tight')
 
     return fig, ax
 
@@ -131,7 +148,7 @@ def _plot_posterior(data_chain: list,
                     test_chain.posterior.rvcenter,
                     ax=axs[divmod(ind, 10)],
                     color=sns.color_palette(
-                        "dark")[test_CCF[ind].meta['Night_num']-1],
+                        "colorblind")[test_CCF[ind].meta['Night_num']-1],
                     label=test_CCF[ind].meta['Spec_num']
                 )
                 axs[divmod(ind, 10)].axvline(
@@ -146,7 +163,7 @@ def _plot_posterior(data_chain: list,
                     test_chain.posterior.fwhm,
                     ax=axs[divmod(ind, 10)],
                     color=sns.color_palette(
-                        "dark")[test_CCF[ind].meta['Night_num']-1],
+                        "colorblind")[test_CCF[ind].meta['Night_num']-1],
                     label=test_CCF[ind].meta['Spec_num']
                 )
                 axs[divmod(ind, 10)].axvline(
@@ -179,7 +196,8 @@ def plot_posterior_local_CCF(all_data_chain: list,
         az.plot_dist(
             test_chain.posterior.rvcenter,
             ax=axs[divmod(ind, 10)],
-            color=sns.color_palette("dark")[test_CCF[ind].meta['Night_num']-1],
+            color=sns.color_palette("colorblind")[
+                test_CCF[ind].meta['Night_num']-1],
             label=test_CCF[ind].meta['Spec_num']
         )
         axs[divmod(ind, 10)].axvline(test_chain.posterior.rvcenter.median(
@@ -188,7 +206,11 @@ def plot_posterior_local_CCF(all_data_chain: list,
         axs[divmod(ind, 10)].label_outer(remove_inner_ticks=True)
         axs[divmod(ind, 10)].set_yticks([])
         axs[divmod(ind, 10)].set_xticks([])
-    fig.supxlabel('Center of Gaussian profile [km/s]')
+
+    for ax in axs.flatten()[ind+1:]:
+        ax.remove()
+
+    fig.supxlabel('Center of Gaussian profile [km/s]', fontsize=20)
     fig.tight_layout()
     fig.subplots_adjust(wspace=0, hspace=0)
     fig.savefig('./figures/whitemode_normal/posterior_rvcenter.pdf')
@@ -202,17 +224,21 @@ def plot_posterior_local_CCF(all_data_chain: list,
 
     for ind, test_chain in enumerate(all_data_chain):
         az.plot_dist(test_chain.posterior.contrast,
-                     ax=axs[divmod(ind, 10)],
-                     color=sns.color_palette(
-                         "dark")[test_CCF[ind].meta['Night_num']-1],
-                     label=test_CCF[ind].meta['Spec_num'])
+                    ax=axs[divmod(ind, 10)],
+                    color=sns.color_palette(
+                        "colorblind")[test_CCF[ind].meta['Night_num']-1],
+                    label=test_CCF[ind].meta['Spec_num'])
         axs[divmod(ind, 10)].axvline(test_chain.posterior.contrast.median(
         ), color='black', ls='--', label='_nolegend_')
         axs[divmod(ind, 10)].legend()
         axs[divmod(ind, 10)].label_outer(remove_inner_ticks=True)
         axs[divmod(ind, 10)].set_yticks([])
         axs[divmod(ind, 10)].set_xticks([])
-    fig.supxlabel('Contrast of the Gaussian profile [unitless]')
+
+    for ax in axs.flatten()[ind+1:]:
+        ax.remove()
+
+    fig.supxlabel('Contrast of the Gaussian profile [unitless]', fontsize=20)
     fig.tight_layout()
     fig.subplots_adjust(wspace=0, hspace=0)
     fig.savefig('./figures/whitemode_normal/posterior_contrast.pdf')
@@ -225,18 +251,21 @@ def plot_posterior_local_CCF(all_data_chain: list,
                                 0], 10, sharex=False, sharey=False, figsize=fig_size, squeeze=False)
     for ind, test_chain in enumerate(all_data_chain):
         az.plot_dist(test_chain.posterior.fwhm,
-                     ax=axs[divmod(ind, 10)],
-                     color=sns.color_palette(
-                         "dark")[test_CCF[ind].meta['Night_num']-1],
-                     label=test_CCF[ind].meta['Spec_num']
-                     )
+                    ax=axs[divmod(ind, 10)],
+                    color=sns.color_palette(
+                        "colorblind")[test_CCF[ind].meta['Night_num']-1],
+                    label=test_CCF[ind].meta['Spec_num']
+                    )
         axs[divmod(ind, 10)].axvline(test_chain.posterior.fwhm.median(),
-                                     color='black', ls='--', label='_nolegend_')
+                                    color='black', ls='--', label='_nolegend_')
         axs[divmod(ind, 10)].legend()
         axs[divmod(ind, 10)].label_outer(remove_inner_ticks=True)
         axs[divmod(ind, 10)].set_yticks([])
         axs[divmod(ind, 10)].set_xticks([])
-    fig.supxlabel('Full-Width Half Maximum [km/s]')
+    for ax in axs.flatten()[ind+1:]:
+        ax.remove()
+
+    fig.supxlabel('Full-Width Half Maximum [km/s]', fontsize=20)
     fig.tight_layout()
     fig.subplots_adjust(wspace=0, hspace=0)
     fig.savefig('./figures/whitemode_normal/posterior_fwhm.pdf')
@@ -715,6 +744,8 @@ def plot_instrinsic_CCF(CCF_intrinsic,
 
     if fig is None:
         fig, axs = plt.subplots(num_night, 1, sharex=True, sharey=True)
+    if num_night == 1:
+        axs = [axs]
 
     pcm_list = []
     for ni in range(num_night):
@@ -722,7 +753,7 @@ def plot_instrinsic_CCF(CCF_intrinsic,
         pcm_list.append(pcm)
 
     # Add a single colorbar for all subplots
-    divider = make_axes_locatable(ax)
+    divider = make_axes_locatable(axs[0])
     cax = divider.append_axes("top", size="5%", pad=0.05)
     plt.colorbar(pcm, cax=cax, orientation='horizontal')
     cax.xaxis.set_ticks_position('top')
@@ -733,12 +764,10 @@ def plot_instrinsic_CCF(CCF_intrinsic,
 
     fig.supxlabel('Velocity [km/s]')
     fig.supylabel('Phase [1]')
-
-    return
+    return fig, axs
 
 
 def plot_instrinsic_residuals_CCF(CCF_intrinsic,
-                                  fig: plt.Figure | None = None,
                                   system_parameters,
                                   revolutions_result,
                                   fig: plt.Figure | None = None,
@@ -823,7 +852,7 @@ def plot_instrinsic_residuals_CCF(CCF_intrinsic,
     cax.xaxis.set_label_position('top')
 
     fig.supxlabel('Velocity [km/s]')
-    fig.supylabel('Phase [1]')
+    fig.supylabel('Phase [unitless]')
     # cbar_ax_right = fig.add_axes([0.88, 0.15, 0.02, 0.7])  # [left, bottom, width, height]
     # fig.colorbar(pcm_list_right[0], cax=cbar_ax_right)
 

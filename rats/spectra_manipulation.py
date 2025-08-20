@@ -180,6 +180,8 @@ def mask_flux_below_threshold_in_list(spectrum_list: sp.SpectrumList,
     return sp.SpectrumList(new_spectrum_list)
 
 # %% Masking non-photon noise dominated pixels
+
+
 def mask_non_photon_noise_dominated_pixels_in_list(spectrum_list: sp.SpectrumList,
                                                    threshold: float = 0.5,
                                                    execute: bool = True) -> sp.SpectrumList:
@@ -212,6 +214,8 @@ def mask_non_photon_noise_dominated_pixels_in_list(spectrum_list: sp.SpectrumLis
     return sp.SpectrumList(new_spectrum_list)
 
 # %% Execute masks in spectrum list
+
+
 def execute_mask_in_list(spectrum_list: sp.SpectrumList) -> sp.SpectrumList:
     """
     Executes the mask for each spectrum in the spectrum list.
@@ -269,11 +273,15 @@ def custom_transmission_units(system_parameters: para.SystemParametersComposite
 
     """
     # Constants for given system
-    Rp = system_parameters.Planet.radius.data * system_parameters.Planet.radius.unit # type: ignore
-    Rs = system_parameters.Star.radius.data * system_parameters.Star.radius.unit # type: ignore
+    Rp = system_parameters.Planet.radius.data * \
+        system_parameters.Planet.radius.unit  # type: ignore
+    Rs = system_parameters.Star.radius.data * \
+        system_parameters.Star.radius.unit  # type: ignore
     system_parameters._calculate_atmospheric_scale_height()
-    H = system_parameters.Planet.atmospheric_scale_height.convert_unit_to(u.km).data * u.km  # In km type: ignore
-    rat = (Rs / Rp).decompose().value  # There is a rat in my code, oh no! type: ignore
+    H = system_parameters.Planet.atmospheric_scale_height.convert_unit_to(
+        u.km).data * u.km  # In km type: ignore
+    # There is a rat in my code, oh no! type: ignore
+    rat = (Rs / Rp).decompose().value
     Rp_km = Rp.to(u.km).value  # Planet radius in km type: ignore
 
     # Definition of units
@@ -341,6 +349,8 @@ def custom_transmission_units(system_parameters: para.SystemParametersComposite
     return equivalency_transmission, F_lam, R, R_plam, delta_lam, H_num
 
 # %% extract_subregion
+
+
 def _extract_subregion(spectrum: sp.Spectrum1D,
                        subregion: sp.SpectralRegion) -> np.ndarray:
     """
@@ -368,6 +378,8 @@ def _extract_subregion(spectrum: sp.Spectrum1D,
     return np.array(ind)
 
 # %% extract_region
+
+
 def extract_region_in_spectrum(spectrum: sp.Spectrum1D,
                                spectral_region: sp.SpectralRegion) -> sp.Spectrum1D:
     """
@@ -400,6 +412,8 @@ def extract_region_in_spectrum(spectrum: sp.Spectrum1D,
 
     return cut_spectrum
 # %% extract_region_list
+
+
 def extract_region_in_list(spectrum_list: sp.SpectrumList,
                            spectral_region: sp.SpectralRegion) -> sp.SpectrumList:
     """
@@ -426,6 +440,8 @@ def extract_region_in_list(spectrum_list: sp.SpectrumList,
     return sp.SpectrumList(new_spectrum_list)
 
 # %% extract_sgl_order
+
+
 def extract_single_order(spectrum_collection: sp.SpectrumCollection,
                          order: int) -> sp.SpectrumList:
     """
@@ -453,6 +469,8 @@ def extract_single_order(spectrum_collection: sp.SpectrumCollection,
     return spectrum_list
 
 # %% extract_orders_ESPRESSO
+
+
 def extract_orders_ESPRESSO(spectrum_list: sp.SpectrumCollection,
                             orders: list[int]) -> sp.SpectrumList:
     """
@@ -474,13 +492,15 @@ def extract_orders_ESPRESSO(spectrum_list: sp.SpectrumCollection,
     for spectrum in spectrum_list:
         if spectrum.meta is None:
             raise TypeError(f"Meta attribute is None for item: {spectrum}")
-        
+
         for order in orders:
             spectrum.meta.update({'S_N': spectrum.meta['S_N_all'][order]})
             spec_list.append(spectrum[order-1])
     return spec_list
 
 # %% determine_rest_frame
+
+
 def _determine_rest_frame(spectrum: sp.Spectrum1D | sp.SpectrumCollection):
     """
     Determine rest frame for given spectrum based on the velocities corrected.
@@ -496,8 +516,8 @@ def _determine_rest_frame(spectrum: sp.Spectrum1D | sp.SpectrumCollection):
         Changed to estimated rest frame ('Earth', 'Barycenter_Sol', 'Sun', 'Barycenter_Star', 'Star', 'Planet').
     """
     if spectrum.meta is None:
-            raise TypeError(f"Meta attribute is None for item: {spectrum}")
-    
+        raise TypeError(f"Meta attribute is None for item: {spectrum}")
+
     test_meta = [spectrum.meta['BERV_corrected'],
                  spectrum.meta['v_sys_corrected'],
                  spectrum.meta['v_star_corrected'],
@@ -520,6 +540,8 @@ def _determine_rest_frame(spectrum: sp.Spectrum1D | sp.SpectrumCollection):
     return
 
 # %% print_info
+
+
 def print_info_spectrum_list(spectrum_list: sp.SpectrumList) -> None:
     """
     Print number indexes information about the spectra in the list.
@@ -533,15 +555,17 @@ def print_info_spectrum_list(spectrum_list: sp.SpectrumList) -> None:
     -------
     None
     """
-    logger.print('='*30) # type: ignore
+    logger.print('='*30)  # type: ignore
     for item in spectrum_list:
-        logger.print( # type: ignore
+        logger.print(  # type: ignore
             f'Night: {item.meta["Night"]} | #Night: {item.meta["Night_num"]} | #Spectrum_in_night: {item.meta["Night_spec_num"]} | #Spectrum: {item.meta["Spec_num"]}')
-    logger.print('='*30) # type: ignore
+    logger.print('='*30)  # type: ignore
     return None
 
 # %% tie_wlg
-def tie_wavelengths(model: astropy.modeling.models.Gaussian1D) -> astropy.modeling.models.Gaussian1D: # type: ignore
+
+
+def tie_wavelengths(model: astropy.modeling.models.Gaussian1D) -> astropy.modeling.models.Gaussian1D:  # type: ignore
     """
     Ties wavelengths between Na D1 and D2 lines given a model.
 
@@ -560,6 +584,8 @@ def tie_wavelengths(model: astropy.modeling.models.Gaussian1D) -> astropy.modeli
     return model
 
 # %% get_sublist
+
+
 def get_sublist(spectrum_list: sp.SpectrumList,
                 key: str,
                 value: Any,
@@ -619,6 +645,8 @@ def get_sublist(spectrum_list: sp.SpectrumList,
     return sp.SpectrumList(new_spectrum_list)
 
 # %% binning_spectrum
+
+
 def binning_spectrum(spectrum: sp.Spectrum1D,
                      bin_factor: int = 10,
                      as_spectrum: bool = False) -> sp.Spectrum1D | tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -646,21 +674,20 @@ def binning_spectrum(spectrum: sp.Spectrum1D,
     num_bins = round(spectrum.spectral_axis.shape[0] / bin_factor)
 
     x = sci.stats.binned_statistic(
-        spectrum.spectral_axis, spectrum.spectral_axis, statistic=np.nanmean, bins=num_bins)
+        spectrum.spectral_axis, np.where(np.isfinite(spectrum.flux), spectrum.spectral_axis, np.nan), statistic=np.nanmean, bins=num_bins)
 
     y = sci.stats.binned_statistic(
         spectrum.spectral_axis, spectrum.flux, statistic=np.nanmean, bins=num_bins)
 
     y_err = sci.stats.binned_statistic(
         spectrum.spectral_axis, spectrum.uncertainty.array, statistic=smcalc._error_bin, bins=num_bins)
-    
+
     if as_spectrum:
         if spectrum.meta is None:
             new_meta = {}
         else:
             new_meta = spectrum.meta
-    
-        
+
         mask = np.isfinite(x.statistic)
         binned_spectrum = sp.Spectrum1D(
             spectral_axis=x.statistic[mask] * spectrum.spectral_axis.unit,
@@ -674,7 +701,6 @@ def binning_spectrum(spectrum: sp.Spectrum1D,
         return binned_spectrum
     else:
         return x.statistic, y.statistic, y_err.statistic
-
 
 
 def finder(array_original: np.ndarray,
@@ -701,12 +727,15 @@ def finder(array_original: np.ndarray,
     unique = unique[unique < array_original.shape[0]]
     closest_indices = np.zeros(unique.shape[0])
     for idx, value in enumerate(unique):
-        bw = np.argmin(np.abs(array_original[value] - array_shifted[duplicates == value]))
+        bw = np.argmin(
+            np.abs(array_original[value] - array_shifted[duplicates == value]))
         tt = duplicates == value
         closest_indices[idx] = np.where(tt == True)[0][bw]
     return closest_indices
 
 # %% shift_spectrum
+
+
 def _shift_spectrum(spectrum: sp.Spectrum1D | sp.SpectrumCollection,
                     velocities: list
                     ) -> sp.Spectrum1D | sp.SpectrumCollection:
@@ -730,44 +759,43 @@ def _shift_spectrum(spectrum: sp.Spectrum1D | sp.SpectrumCollection,
     else:
         if spectrum.spectral_axis.unit is None:
             raise ValueError('The spectral axis unit is not defined.')
-    
+
     # If spectral axis is in velocity space
-    if spectrum.spectral_axis.unit.is_equivalent(u.km / u.s): #type: ignore
-        new_x_axis = spectrum.spectral_axis.to_value(u.km / u.s) #type: ignore
+    if spectrum.spectral_axis.unit.is_equivalent(u.km / u.s):  # type: ignore
+        new_x_axis = spectrum.spectral_axis.to_value(
+            u.km / u.s)  # type: ignore
         for velocity in velocities:
-            new_x_axis = new_x_axis + velocity.to(u.km / u.s).value #type: ignore
+            new_x_axis = new_x_axis + \
+                velocity.to(u.km / u.s).value  # type: ignore
     # If spectral axis is in wavelength space
-    elif spectrum.spectral_axis.unit.is_equivalent(u.AA): #type: ignore
+    elif spectrum.spectral_axis.unit.is_equivalent(u.AA):  # type: ignore
         # Initiation of the term (1 since we are dividing/multiplying the term)
         term = 1
         # To factor all velocities (replace with relativistic one?)
         for velocity in velocities:
             # Divide as the velocities are in opposite sign
-            term = term / (1 + velocity.to(u.m / u.s) / con.c) #type: ignore
+            term = term / (1 + velocity.to(u.m / u.s) / con.c)  # type: ignore
         new_x_axis = spectrum.spectral_axis * term
     else:
         raise ValueError(
-            f'The unit of velocities is wrong. The units of velocities is {[velocity.unit.is_equivalent(u.AA) for velocity in velocities]}') #type: ignore
+            f'The unit of velocities is wrong. The units of velocities is {[velocity.unit.is_equivalent(u.AA) for velocity in velocities]}')  # type: ignore
     # Mask handling
     # Combine the mask arrays of flux and errors
     mask_flux = ~np.isfinite(spectrum.flux)
     if spectrum.uncertainty is not None:
-        mask_err = ~np.isfinite(spectrum.uncertainty.array) 
+        mask_err = ~np.isfinite(spectrum.uncertainty.array)
         mask = np.logical_or(mask_flux, mask_err)
-        
-        interpolate_error = sci.interpolate.CubicSpline(new_x_axis[~mask],
-                                                spectrum.uncertainty.array[~mask]**2,
-                                                extrapolate=False)
+
+        interpolate_error = sci.interpolate.PchipInterpolator(new_x_axis[~mask],
+                                                              spectrum.uncertainty.array[~mask]**2,
+                                                              extrapolate=False)
     else:
         mask = mask_flux
         raise ValueError('The uncertainty is not defined.')
-        
 
-    interpolate_flux = sci.interpolate.CubicSpline(new_x_axis[~mask],
-                                                   spectrum.flux[~mask],
-                                                   extrapolate=False)
-    
-    
+    interpolate_flux = sci.interpolate.PchipInterpolator(new_x_axis[~mask],
+                                                         spectrum.flux[~mask],
+                                                         extrapolate=False)
 
     new_flux = interpolate_flux(spectrum.spectral_axis)
 
@@ -806,24 +834,76 @@ def _shift_spectrum(spectrum: sp.Spectrum1D | sp.SpectrumCollection,
     if sum(mask) != 0:
         masking_region = mask_shift(
             new_x_axis,
-            mask
+            mask,
+            n_expand=0,
         )
         new_spectrum = exciser_fill_with_nan(new_spectrum, masking_region)
 
     return new_spectrum
 
 
-def mask_shift(new_x_axis: sp.SpectralAxis, mask: np.ndarray) -> sp.SpectralRegion:
+def plot_shifting(spectrum, new_spectrum):
+    import matplotlib as mpl
+    import matplotlib.pyplot as plt
+    mpl.use('TkAgg')
+
+    fig, ax = plt.subplots(1, figsize=(12, 8))
+    ax.plot(spectrum.spectral_axis, spectrum.flux, label='Original Spectrum')
+    ax.plot(new_spectrum.spectral_axis,
+            new_spectrum.flux, label='Shifted Spectrum')
+    ax.set_xlabel('Wavelength ($\AA$)')
+    ax.set_ylabel('Flux [unitless]')
+    ax.legend()
+    ax.set_xlim(5886, 5900)
+    ax.set_ylim(-0.25, 1.25)
+
+    fig.tight_layout()
+    fig.savefig(
+        '/media/chamaeleontis/Observatory_main/PhD - thesis/figures/spectrum_shift.pdf')
+    fig.show()
+
+
+# def mask_shift(new_x_axis: sp.SpectralAxis, mask: np.ndarray) -> sp.SpectralRegion:
+#     """
+#     Adjusts the mask to the new x-axis and creates a SpectralRegion object.
+
+#     Parameters:
+#     new_x_axis (Any): The new x-axis with bin edges.
+#     mask (np.ndarray): A boolean array indicating the mask.
+
+#     Returns:
+#     sp.SpectralRegion: The combined spectral region after applying the mask shift.
+#     """
+#     bin_edges = np.array(new_x_axis.bin_edges) * new_x_axis.bin_edges.unit
+#     a, b = bin_edges[:-1][mask], bin_edges[1:][mask]
+#     test_mask = a - np.roll(b, 1) == 0
+#     left_regions, right_regions = a[~test_mask], np.roll(
+#         np.roll(b, 1)[~test_mask], -1)
+
+#     masking_region = sp.SpectralRegion(left_regions[0], right_regions[0])
+#     for left, right in zip(left_regions[1:], right_regions[1:]):
+#             masking_region += sp.SpectralRegion(left, right)
+
+#     return masking_region
+
+def mask_shift(new_x_axis: sp.SpectralAxis, mask: np.ndarray, n_expand: int = 5) -> sp.SpectralRegion:
     """
     Adjusts the mask to the new x-axis and creates a SpectralRegion object.
 
     Parameters:
     new_x_axis (Any): The new x-axis with bin edges.
     mask (np.ndarray): A boolean array indicating the mask.
+    n_expand (int): Number of pixels to expand the mask on each side.
 
     Returns:
     sp.SpectralRegion: The combined spectral region after applying the mask shift.
     """
+    # First expand the mask by n pixels
+    if n_expand > 0:
+        from scipy.ndimage import binary_dilation
+        structure = np.ones(2 * n_expand + 1)  # Dilation kernel
+        mask = binary_dilation(mask, structure=structure)
+
     bin_edges = np.array(new_x_axis.bin_edges) * new_x_axis.bin_edges.unit
     a, b = bin_edges[:-1][mask], bin_edges[1:][mask]
     test_mask = a - np.roll(b, 1) == 0
@@ -832,7 +912,7 @@ def mask_shift(new_x_axis: sp.SpectralAxis, mask: np.ndarray) -> sp.SpectralRegi
 
     masking_region = sp.SpectralRegion(left_regions[0], right_regions[0])
     for left, right in zip(left_regions[1:], right_regions[1:]):
-            masking_region += sp.SpectralRegion(left, right)
+        masking_region += sp.SpectralRegion(left, right)
 
     return masking_region
 
@@ -956,6 +1036,7 @@ def _interpolate2commonframe_2D(spectrum: sp.SpectrumCollection,
     """
     raise NotImplementedError('To be added')
 
+
 def _compare_masks(spectral_axis: sp.SpectralAxis,
                    mask: np.ndarray,
                    new_spectral_axis: sp.SpectralAxis) -> np.ndarray:
@@ -993,6 +1074,8 @@ def _compare_masks(spectral_axis: sp.SpectralAxis,
 
     return new_mask
 # %% binning_list
+
+
 @progress_tracker
 @skip_function
 def binning_list(spectrum_list: sp.SpectrumList,
@@ -1182,10 +1265,10 @@ def _normalize_spectrum_quantile(spectrum: sp.Spectrum1D | sp.SpectrumCollection
     """
     if type(spectrum) == sp.SpectrumCollection:
         raise NotImplementedError
-    
+
     if spectrum.uncertainty is None:
         raise ValueError('The uncertainty is not defined.')
-    
+
     old_flux = astropy.nddata.NDDataArray(data=spectrum.flux.value * u.dimensionless_unscaled,
                                           uncertainty=astropy.nddata.StdDevUncertainty(spectrum.uncertainty.array))
 
@@ -1218,8 +1301,35 @@ def _normalize_spectrum_quantile(spectrum: sp.Spectrum1D | sp.SpectrumCollection
         case sp.SpectrumCollection:
             raise NotImplementedError('Spectral collection are not used.')
 
-    new_spectrum.meta['normalization'] = True # type: ignore
+    new_spectrum.meta['normalization'] = True  # type: ignore
     return new_spectrum
+
+
+def plot_normalization(spectrum, new_spectrum, normalization_function):
+
+    import matplotlib as mpl
+    mpl.use('TkAgg')
+
+    import matplotlib.pyplot as plt
+
+    fig, axs = plt.subplots(2, sharex=True, figsize=(12, 8))
+
+    axs[0].plot(spectrum.spectral_axis, spectrum.flux,
+                label='Original spectrum')
+    axs[1].plot(new_spectrum.spectral_axis, new_spectrum.flux,
+                label='Normalized spectrum')
+    axs[0].plot(new_spectrum.spectral_axis,
+                normalization_function.data, label='Normalization function')
+    axs[0].set_title('Normalization of spectra')
+    fig.supxlabel('Wavelength [$\AA$]')
+    axs[0].set_ylabel('Flux [ct]')
+    axs[1].set_ylabel('Flux [unitless]')
+    axs[0].set_xlim(5000, 6500)
+    axs[1].set_ylim(0, 2)
+    fig.tight_layout()
+    fig.savefig(
+        '/media/chamaeleontis/Observatory_main/PhD - thesis/figures/normalization.pdf')
+
 
 # %% normalize_list
 @progress_tracker
@@ -1495,7 +1605,7 @@ def wiggle_correction(spectrum_list: sp.SpectrumList,
         logger.info(
             f'Correcting for wiggles and renormalizing for spectrum {ind}/{len(spectrum_list)}')
 
-        x, y, yerr = binning_spectrum(item, 200, as_spectrum= False)
+        x, y, yerr = binning_spectrum(item, 200, as_spectrum=False)
 
         ind_mask_int = np.isfinite(y)  # type: ignore
         cs = CubicSpline(x[ind_mask_int], y[ind_mask_int], extrapolate=False)
@@ -1596,12 +1706,13 @@ def master_out_correction_StarRotator(spectrum_list: sp.SpectrumList,
     corrected_list = sp.SpectrumList()
 
     if RM_model.residual is None or RM_model.lightcurve is None:
-        raise ValueError("RM_model.residual and RM_model.lightcurve must not be None")
+        raise ValueError(
+            "RM_model.residual and RM_model.lightcurve must not be None")
     for spectrum, RM_master, delta in zip(spectrum_list, RM_model.residual, RM_model.lightcurve):
         master_night = master_out[spectrum.meta['Night_num']]
 
         RM_residuals = sp.Spectrum1D(
-            spectral_axis=RM_model.wl * 10 * u.AA, # type: ignore
+            spectral_axis=RM_model.wl * 10 * u.AA,  # type: ignore
             flux=RM_master/delta * u.dimensionless_unscaled,
             uncertainty=astropy.nddata.StdDevUncertainty(
                 np.zeros_like(RM_master))
@@ -1689,12 +1800,14 @@ def spec_list_mask_region(spec_list, sr):
     return new_spec_list
 
 # %% extract_velocity_field
+
+
 def extract_velocity_field(spectrum: sp.Spectrum1D,
                            shift_BERV: float,
                            shift_v_sys: float,
                            shift_v_star: float,
                            shift_v_planet: float,
-                           shift_constant: u.Quantity = 0*u.km/u.s,#type: ignore
+                           shift_constant: u.Quantity = 0*u.km/u.s,  # type: ignore
                            ) -> list[u.Quantity]:
     """
     Extracts velocity field for the shift.
@@ -1720,10 +1833,10 @@ def extract_velocity_field(spectrum: sp.Spectrum1D,
         List of velocities to shift by.
     """
     velocity_field = []
-    
+
     if spectrum.meta is None:
         raise ValueError('The spectrum does not have meta data.')
-    
+
     if shift_BERV != 0:
         velocity_field.append(
             spectrum.meta['velocity_BERV'].data * spectrum.meta['velocity_BERV'].unit * shift_BERV)
@@ -1740,6 +1853,8 @@ def extract_velocity_field(spectrum: sp.Spectrum1D,
         velocity_field.append(shift_constant)
     return velocity_field
 # %% shift_spectrum_multiprocessing
+
+
 def shift_spectrum_multiprocessing(spectrum,
                                    shift_BERV,
                                    shift_v_sys,
@@ -1789,7 +1904,7 @@ def shift_list(spectrum_list: sp.SpectrumList,
                shift_v_sys: float,
                shift_v_star: float,
                shift_v_planet: float,
-               shift_constant: u.Quantity = 0 *u.km/u.s, #type: ignore
+               shift_constant: u.Quantity = 0 * u.km/u.s,  # type: ignore
                shift_key: str | None = None,
                force_multiprocessing: bool = False,
                force_load=False,
@@ -1905,7 +2020,8 @@ def sort_spectrum_list(spectrum_list: sp.SpectrumList,
 # %% extract_average_uncertainty_from_region
 
 
-def extract_average_uncertainty_from_region(spec, line_list, diff_unc=1*u.AA):#type: ignore
+# type: ignore
+def extract_average_uncertainty_from_region(spec, line_list, diff_unc=1*u.AA):
     """
     Extracts average uncertainty from spectral region
     Input:
@@ -1926,7 +2042,7 @@ def extract_average_uncertainty_from_region(spec, line_list, diff_unc=1*u.AA):#t
 
 def velocity_domain_single_line(spectrum: sp.Spectrum1D | sp.SpectrumCollection,
                                 line: u.Quantity,
-                                constraint: list = [-100, 100]*u.km/u.s) -> sp.Spectrum1D | sp.SpectrumCollection:#type: ignore
+                                constraint: list = [-100, 100]*u.km/u.s) -> sp.Spectrum1D | sp.SpectrumCollection:  # type: ignore
     """
     Converts a spectrum to velocity domain with a rest value of line using relativistic conversion.
 
@@ -1946,12 +2062,13 @@ def velocity_domain_single_line(spectrum: sp.Spectrum1D | sp.SpectrumCollection,
     """
     if isinstance(spectrum, sp.Spectrum1D):
         velocity_spectrum = spectrum.with_spectral_axis_unit(
-            u.km/u.s,#type: ignore
+            u.km/u.s,  # type: ignore
             velocity_convention='relativistic',
             rest_value=line
         )
     elif isinstance(spectrum, sp.SpectrumCollection):
-        raise NotImplementedError("with_spectral_axis_unit is not available for SpectrumCollection")
+        raise NotImplementedError(
+            "with_spectral_axis_unit is not available for SpectrumCollection")
     else:
         raise TypeError("Unsupported spectrum type")
     velocity_region_to_extract = sp.SpectralRegion(
@@ -1966,7 +2083,8 @@ def velocity_domain_single_line(spectrum: sp.Spectrum1D | sp.SpectrumCollection,
 
 def velocity_fold_single_spectrum(spectrum: sp.Spectrum1D | sp.SpectrumCollection,
                                   line_list: list[u.Quantity],
-                                  constraint: list = [-100, 100]*u.km/u.s #type: ignore
+                                  # type: ignore
+                                  constraint: list = [-100, 100]*u.km/u.s
                                   ) -> tuple[sp.Spectrum1D | sp.SpectrumCollection, sp.SpectrumList]:
     """
     Folds a single spectrum across velocity list, and return an average of them.
@@ -2010,7 +2128,8 @@ def velocity_fold_single_spectrum(spectrum: sp.Spectrum1D | sp.SpectrumCollectio
 # %% velocity_fold
 def velocity_fold_spectrum_list(spectrum_list: sp.SpectrumList,
                                 line_list: list[u.Quantity],
-                                constraint: list = [-100, 100]*u.km/u.s #type: ignore
+                                # type: ignore
+                                constraint: list = [-100, 100]*u.km/u.s
                                 ) -> tuple[sp.SpectrumList, sp.SpectrumList]:
     """
     Velocity folds the spectrum list across a line list.
@@ -2044,9 +2163,11 @@ def velocity_fold_spectrum_list(spectrum_list: sp.SpectrumList,
 
     return sp.SpectrumList(new_spectrum_list), sp.SpectrumList(line_spectra_separated)
 # %% Injection of planetary signal
+
+
 def inject_planetary_signal(spectrum_list: sp.SpectrumList,
                             template: sp.Spectrum1D,
-                            offset: u.Quantity = -100*u.km/u.s #type: ignore
+                            offset: u.Quantity = -100*u.km/u.s  # type: ignore
                             ) -> sp.SpectrumList:
     """
     Injects a planetary signal inside a spectrum list. 
@@ -2079,7 +2200,7 @@ def inject_planetary_signal(spectrum_list: sp.SpectrumList,
                     shift_v_sys=-1,
                     shift_v_star=0,
                     shift_v_planet=-1,
-                    shift_constant= u.Quantity(-offset),
+                    shift_constant=u.Quantity(-offset),
                 )
             )
 

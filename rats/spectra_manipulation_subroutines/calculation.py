@@ -267,21 +267,49 @@ def _cosmic_correction_night(sublist):
     flux_all = NDDataArray([item.flux for item in sublist], unit= sublist[0].flux.unit)
     median = np.nanmedian(flux_all, axis=0)
     
+    from copy import deepcopy
+    
     for ii, item in enumerate(sublist):
         ind = abs(item.flux.value - median) > item.uncertainty.array * 5
-        flux = item.flux.value
+        flux = deepcopy(item.flux.value)
         flux[ind] = np.nan
         
-        new_spec_list.append(
-            sp.Spectrum1D(
+        cosmic_corrected = sp.Spectrum1D(
                 spectral_axis = item.spectral_axis ,
                 flux = flux * item.flux.unit,
                 uncertainty = item.uncertainty, # Seems like a weird step
                 mask =  item.mask.copy(),
                 meta = item.meta.copy(),
                 )
-            )
+        
+        new_spec_list.append(cosmic_corrected)
+        logger.info(f'Spectrum cosmic corrected {ii}/{len(sublist)}')
+        
     return new_spec_list
+
+def plot_cosmic_correction(item, cosmic_corrected):
+    import matplotlib as mpl
+    import matplotlib.pyplot as plt
+    mpl.use('TkAgg')
+    
+    
+    
+    fig, ax = plt.subplots(1, figsize=(12,8))
+    ax.plot(item.spectral_axis.value, item.flux.value, label='Original spectrum')
+    ax.plot(cosmic_corrected.spectral_axis.value, cosmic_corrected.flux.value, label='Cosmic corrected spectrum')
+    ax.set_xlabel('Wavelength ($\AA$)')
+    ax.set_ylabel('Flux [unitless]')
+    
+    ax.legend()
+    fig.show()
+    # ax.set_xlim(5886,5900)
+    # ax.set_ylim(-0.25, 1.25)
+    
+    fig.tight_layout()
+    fig.savefig('/media/chamaeleontis/Observatory_main/PhD - thesis/figures/cosmic_correction.pdf')
+    fig.show()
+    
+
 #%% Calculate master from filtered sublist
 def _calculate_master(
     spectrum_list: sp.SpectrumList,

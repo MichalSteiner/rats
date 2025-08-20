@@ -144,6 +144,31 @@ def normalize_by_continuum(CCF: sp.Spectrum1D) -> sp.Spectrum1D:
     CCF_normalized.meta['normalization'] = True
     return CCF_normalized
 
+# %%
+
+
+def plot_ccf_normalization(CCF, CCF_normalized, Gaussian_fit):
+    import matplotlib as mpl
+    import seaborn as sns
+
+    sns.set_context('talk', font_scale=1)
+
+    fig, axs = plt.subplots(2, figsize=(12, 8), gridspec_kw={'height_ratios': [3, 1]})
+    axs[0].errorbar(CCF.spectral_axis, CCF.flux.value,
+                    CCF.uncertainty.array, fmt='.', color='black')
+    axs[0].plot(CCF.spectral_axis, Gaussian_fit(CCF.spectral_axis), color='red')
+    axs[1].errorbar(CCF_normalized.spectral_axis, CCF.flux.value - Gaussian_fit(CCF.spectral_axis).value,
+                    CCF.uncertainty.array, color='black', fmt='.')
+    axs[0].axvline(Gaussian_fit.mean_0.value, ls='--', color='green')
+    fig.supxlabel('Velocity $\\frac{km}{s}$')
+    fig.supylabel('Flux [ct]')
+    y1 = np.max(np.abs(axs[1].get_ylim()))
+    axs[1].set_ylim(-y1, y1)
+    axs[1].axhline(0, ls='--', color= 'blue')
+    fig.tight_layout()
+    fig.savefig(
+        '/media/chamaeleontis/Observatory_main/PhD - thesis/figures/ccf_normalization.pdf')
+
 # %% Normalize the full CCF list
 
 
@@ -211,6 +236,26 @@ def calculate_systemic_velocity(master_SRF_out: sp.SpectrumList,
 # %% Subtract systemic velocity
 
 
+def plot_systemic_velocity_calc(night, results, uncertainty):
+    import matplotlib as mpl
+    import matplotlib.pyplot as plt
+    import seaborn as sns
+    sns.set_context('talk', font_scale=1)
+
+    mpl.use('TkAgg')
+    fig, ax = plt.subplots(1, figsize=(12, 8))
+    ax.errorbar(night.spectral_axis, night.flux.value,
+                night.uncertainty.array, color='black', fmt='.')
+    ax.plot(night.spectral_axis, results(night.spectral_axis))
+    ax.set_xlabel('Velocity $\\frac{km}{s}$')
+    ax.set_ylabel('Flux [ct]')
+    ax.text(0.01, 0.1, f'Systemic velocity:\n{results.mean_0.value:.5f} ± {uncertainty[1]:.5f} {results.mean_0.unit}', transform=ax.transAxes,
+            bbox=dict(facecolor='lime', alpha=0.5, boxstyle='round'))
+    fig.savefig(
+        '/media/chamaeleontis/Observatory_main/PhD - thesis/figures/systemic_velocity_calculation.pdf')
+
+
+# %%
 def remove_systemic_velocity(spectrum_list: sp.SpectrumList) -> sp.SpectrumList:
     """
     Removes systemic velocity from the data.
@@ -310,7 +355,7 @@ def calculate_intrinsic_CCF(CCF_list: sp.SpectrumList, master_out_list: sp.Spect
     """
     CCF_intrinsic = sp.SpectrumList()
     for CCF in CCF_list:
-        if CCF.meta['delta'].value != 0:
+        if CCF.meta['delta'] != 0:
             CCF_intrinsic.append(
                 CCF.subtract(
                     master_out_list[int(np.argwhere(np.asarray(
@@ -371,8 +416,8 @@ def subtract_master_out(CCF_list: sp.SpectrumList,
 
 # %% Model local intrinsic CCF's
 
-
-def _MCMC_model_local_CCF(CCF_local: sp.Spectrum1D, draws: int = 15000, tune: int = 15000, chains: int = 15, target_accept: float = 0.99, **kwargs_pymc: dict) -> arviz.InferenceData:
+@save_and_load
+def _MCMC_model_local_CCF(CCF_local: sp.Spectrum1D, draws: int = 15000, tune: int = 15000, chains: int = 15, target_accept: float = 0.99, force_load: bool = True, force_skip: bool = False, pkl_name: str = '', **kwargs_pymc: dict) -> arviz.InferenceData:
     """
     Model local intrinsic CCFs using MCMC routine.
 
@@ -499,6 +544,7 @@ def MCMC_model_local_CCF_list(CCF_list: sp.SpectrumList, draws: int = 15000, tun
             draws=draws,
             tune=tune,
             chains=chains,
+            pkl_name=f'local_distribution_{CCF_local.meta["Spec_num"]}.pkl',
             **kwargs_pymc,
         )
         )
@@ -544,7 +590,7 @@ def _extract_values_in_transit(CCF_list: sp.SpectrumList) -> tuple[np.ndarray, n
 # %% Setup contrast model
 
 
-def _add_contrast_model(model: pm.Model, CCF_intrinsic_list: sp.SpectrumList, order: int | None) -> dict | None:
+def _add_contrast_model(model: pm.Model, CCF_intrinsic_list: sp.SpectrumList, order: int | None | list) -> dict | None:
     """
     Adds a contrast model to the given PyMC model.
 
@@ -574,11 +620,17 @@ def _add_contrast_model(model: pm.Model, CCF_intrinsic_list: sp.SpectrumList, or
             return None
     else:
         contrast_coefficients = {}
-        for night in np.unique([CCF.meta['Night'] for CCF in CCF_intrinsic_list]):
+        for ind, night in enumerate(np.unique([CCF.meta['Night'] for CCF in CCF_intrinsic_list])):
+            if type(order) == list:
+                night_order = order[ind]
+            else:
+                night_order = order
+
             with model:
-                for i in range(order + 1):
-                    bound = 1 / np.math.factorial(i)
-                    if i == 0:
+                for i in range(night_order + 1):
+                    bound = 1 * (1/(10)**i/0.01619**i)
+                    bound = 1
+                    if i == 0 or i % 2 == 0:
                         coef = pm.Uniform(f'contrast_night{night}_{i}',
                                           lower=0,
                                           upper=bound)
@@ -591,7 +643,7 @@ def _add_contrast_model(model: pm.Model, CCF_intrinsic_list: sp.SpectrumList, or
 # %% Add FWHM model
 
 
-def _add_fwhm_model(model: pm.Model, CCF_intrinsic_list: sp.SpectrumList, order: int | None) -> dict | None:
+def _add_fwhm_model(model: pm.Model, CCF_intrinsic_list: sp.SpectrumList, order: int | None | list) -> dict | None:
     """
     Adds a Full Width at Half Maximum (FWHM) model to the given PyMC model.
 
@@ -615,7 +667,7 @@ def _add_fwhm_model(model: pm.Model, CCF_intrinsic_list: sp.SpectrumList, order:
 
     lower_bound = CCF_intrinsic_list[0].spectral_axis[0].value
     upper_bound = CCF_intrinsic_list[0].spectral_axis[-1].value
-    spread_CCF = (upper_bound - lower_bound)
+    spread_CCF = (15)
 
     if order is None:
         with model:
@@ -625,11 +677,19 @@ def _add_fwhm_model(model: pm.Model, CCF_intrinsic_list: sp.SpectrumList, order:
             return None
     else:
         fwhm_coefficients = {}
-        for night in np.unique([CCF.meta['Night'] for CCF in CCF_intrinsic_list]):
+        for ind, night in enumerate(np.unique([CCF.meta['Night'] for CCF in CCF_intrinsic_list])):
+            if type(order) == list:
+                night_order = order[ind]
+            else:
+                night_order = order
+
             with model:
-                for i in range(order + 1):
-                    bound = spread_CCF / np.math.factorial(i)
-                    if i == 0:
+                for i in range(night_order + 1):
+                    # TODO: This is a hardcoded value, should be changed to 1/ T_14^(i)
+                    bound = spread_CCF*(1/(5)**i/0.01619**i)
+                    bound = 10
+
+                    if i == 0 or i % 2 == 0:
                         coef = pm.Uniform(f'fwhm_night{night}_{i}',
                                           lower=0,
                                           upper=bound)
@@ -647,7 +707,8 @@ def generate_polynomials_per_night(model: pm.Model,
                                    key: str,
                                    order: int | None,
                                    night: int,
-                                   phase: np.ndarray) -> dict:
+                                   phase: np.ndarray,
+                                   ) -> dict:
     """
     Generates polynomials for each night based on the given coefficients and order.
 
@@ -691,7 +752,19 @@ def generate_polynomials_per_night(model: pm.Model,
 
 # %% Revolutions MCMC
 @save_and_load
-def MCMC_model_Revolutions(system_parameters, CCF_intrinsic_list: sp.SpectrumList, contrast_order: int | None = 0, fwhm_order: int | None = 0, contrast_phase: str = 'Phase', fwhm_phase: str = 'Phase', draws: int = 15000, tune: int = 15000, force_skip: bool = False, force_load: bool = True, pkl_name: str = ''):
+def MCMC_model_Revolutions(
+        system_parameters,
+        CCF_intrinsic_list: sp.SpectrumList,
+        contrast_order: int | None | list = 0,
+        fwhm_order: int | None | list = 0,
+        contrast_phase: str = 'Phase',
+        fwhm_phase: str = 'Phase',
+        draws: int = 15000,
+        tune: int = 15000,
+        domain: str = 'mu',
+        force_skip: bool = False,
+        force_load: bool = True,
+        pkl_name: str = ''):
     """
     Models the Revolutions method of the Rossiter-McLaughlin effect using MCMC.
 
@@ -745,7 +818,7 @@ def MCMC_model_Revolutions(system_parameters, CCF_intrinsic_list: sp.SpectrumLis
 
     lower_bound = CCF_intrinsic_list[0].spectral_axis[0].value
     upper_bound = CCF_intrinsic_list[0].spectral_axis[-1].value
-    spread_CCF = (upper_bound - lower_bound)
+    spread_CCF = 10
 
     night_polynomial = {}
 
@@ -754,15 +827,19 @@ def MCMC_model_Revolutions(system_parameters, CCF_intrinsic_list: sp.SpectrumLis
                                lower=-180,
                                upper=180)
 
-        veqsini = pm.Uniform('veqsini',
-                             lower=0,
-                             upper=spread_CCF)
+        # veqsini = pm.Uniform('veqsini',
+        #                      lower=0,
+        #                      upper=spread_CCF)
+        veqsini = pm.Normal('veqsini',
+                            mu=3,
+                            sigma=0.3)
+
     contrast_coefficients = _add_contrast_model(
         basic_model, CCF_intrinsic_list, contrast_order)
     fwhm_coefficients = _add_fwhm_model(
         basic_model, CCF_intrinsic_list, fwhm_order)
 
-    for night in np.unique([item.meta['Night'] for item in CCF_intrinsic_list]):
+    for ind, night in enumerate(np.unique([item.meta['Night'] for item in CCF_intrinsic_list])):
         sublist = sm.get_sublist(CCF_intrinsic_list, 'Night', night)
         sublist = sm.get_sublist(sublist, 'Revolutions', True)
         if len(sublist) == 0:
@@ -780,6 +857,8 @@ def MCMC_model_Revolutions(system_parameters, CCF_intrinsic_list: sp.SpectrumLis
         flux = flux[indices]
         uncertainty = uncertainty[indices]
         phase = phase[indices]
+        mu = abs(system_parameters.Planet.a_rs_ratio *
+                 np.sin(2*np.pi * phase))
 
         lower_bound = sublist[0].spectral_axis[0].value
         upper_bound = sublist[0].spectral_axis[-1].value
@@ -788,21 +867,40 @@ def MCMC_model_Revolutions(system_parameters, CCF_intrinsic_list: sp.SpectrumLis
         with basic_model:
 
             x_p = aRs * pm.math.sin(2*np.pi * phase)  # type: ignore
-            y_p = aRs * pm.math.cos(2*np.pi * phase) * pm.math.cos(
+            y_p = -aRs * pm.math.cos(2*np.pi * phase) * pm.math.cos(
                 system_parameters.Planet.inclination.data / 180*np.pi)  # type: ignore
             x_perpendicular = x_p * \
                 pm.math.cos(obliquity/180*np.pi) - y_p * \
                 pm.math.sin(obliquity/180*np.pi)  # type: ignore
             y_perpendicular = x_p * \
-                pm.math.sin(obliquity/180*np.pi) - y_p * \
+                pm.math.sin(obliquity/180*np.pi) + y_p * \
                 pm.math.cos(obliquity/180*np.pi)  # type: ignore
 
             local_stellar_velocity = x_perpendicular * veqsini
 
-            night_polynomial = generate_polynomials_per_night(
-                basic_model, contrast_coefficients, night_polynomial, 'contrast', contrast_order, night, phase)
-            night_polynomial = generate_polynomials_per_night(
-                basic_model, fwhm_coefficients, night_polynomial, 'fwhm', fwhm_order, night, phase)
+            if type(contrast_order) == list:
+                c_order = contrast_order[ind]
+            else:
+                c_order = contrast_order
+
+            if type(fwhm_order) == list:
+                f_order = fwhm_order[ind]
+            else:
+                f_order = fwhm_order
+
+            if domain == 'mu':
+                night_polynomial = generate_polynomials_per_night(
+                    basic_model, contrast_coefficients, night_polynomial, 'contrast', c_order, night, mu)
+
+                night_polynomial = generate_polynomials_per_night(
+                    basic_model, fwhm_coefficients, night_polynomial, 'fwhm', f_order, night, mu)
+
+            elif domain == 'phase':
+                night_polynomial = generate_polynomials_per_night(
+                    basic_model, contrast_coefficients, night_polynomial, 'contrast', c_order, night, phase)
+
+                night_polynomial = generate_polynomials_per_night(
+                    basic_model, fwhm_coefficients, night_polynomial, 'fwhm', f_order, night, phase)
 
             # Expecting a Gaussian profile
             expected = (
@@ -825,7 +923,9 @@ def MCMC_model_Revolutions(system_parameters, CCF_intrinsic_list: sp.SpectrumLis
             draws=draws,
             tune=tune,
             chains=30,
-            target_accept=0.9,
+            target_accept=0.99,
+            # target_accept=0.4,
+
             idata_kwargs={
                 'log_likelihood': True
             }
