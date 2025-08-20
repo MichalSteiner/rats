@@ -280,6 +280,7 @@ data_SRF = sm.shift_list(data_cosmic_corrected,
 master_SRF_out = sm.calculate_master_list(data_SRF,
                                           key = 'Transit_partial',
                                           value =False,
+                                          method='average',
                                           force_load = force_load,
                                           force_skip = force_skip,
                                           pkl_name = 'master_out_SRF.pkl'

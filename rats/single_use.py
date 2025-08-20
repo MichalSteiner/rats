@@ -88,6 +88,9 @@ def _set_tree_directory(original_directory: str,
             continue
         logger.info('Found night folder: \n'+str(original_directory + '/' + night_folder))
         
+        if not(os.path.isdir(original_directory + '/' +  night_folder)):
+            continue
+        
         for file in os.listdir(original_directory +
                                '/' +
                                night_folder):

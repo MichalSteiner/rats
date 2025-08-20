@@ -52,6 +52,32 @@ def plot_transmission(trans_list,color_pallete=color_pallete_dark):
                           )
     axs[0].set_title('Transmission spectrum')
     return fig,axs
+
+#%% plot_emission #vaulato
+def plot_emission(trans_list,color_pallete=color_pallete_dark):
+    '''
+    Plot transmission spectrum
+    '''
+    num_plots = len(trans_list)
+    if num_plots == 2:
+        num_plots = 1
+    fig,axs = plt.subplots(num_plots,sharex=True, sharey=True)
+    
+    if num_plots == 1:
+        axs = [axs]
+        trans_list = [trans_list[0]]
+    for ind,tran in enumerate(trans_list):
+        axs[ind].errorbar(tran.spectral_axis.value,
+                          tran.flux.value,
+                          tran.uncertainty.array,
+                          color =color_pallete[0],
+                          label = 'Transmission',
+                          )
+    axs[0].set_title('Transmission spectrum')
+    return fig,axs
+
+
+
 #%% plot_intransit
 def plot_intransit(trans_list,bins=25,fig=None,axs=None):
     '''

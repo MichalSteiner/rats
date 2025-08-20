@@ -1050,3 +1050,9 @@ _to_be_added/parameters.rst
 
 
 data/
+
+
+# vaulato
+HAT-P-70b/
+.DS_Store
+*/.DS_Store

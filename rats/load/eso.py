@@ -87,7 +87,7 @@ from rats.utilities import time_function, save_and_load, progress_tracker, skip_
 logger = logging.getLogger(__name__)
 logger = default_logger_format(logger)
 
-def _replace_nonpositive_with_nan(spectrum: sp.Spectrum1D | sp.SpectrumCollection) -> sp.Spectrum1D | sp.SpectrumCollection:
+def _replace_nonpositive_with_nan(spectrum):# -> sp.Spectrum1D | sp.SpectrumCollection:
     """
     Replace non-positive values in spectrum with NaNs.
 
@@ -108,25 +108,24 @@ def _replace_nonpositive_with_nan(spectrum: sp.Spectrum1D | sp.SpectrumCollectio
     new_uncertainty = np.where(spectrum.flux > 0, spectrum.uncertainty.array, np.nan)
     new_uncertainty = astropy.nddata.StdDevUncertainty(new_uncertainty) #type: ignore
     
-    match type(spectrum):
-        case sp.Spectrum1D:
-            new_spectrum = sp.Spectrum1D(
-                spectral_axis= spectrum.spectral_axis,
-                flux= new_flux * spectrum.flux.unit,
-                uncertainty= new_uncertainty,
-                meta= spectrum.meta.copy() if spectrum.meta is not None else None,
-                mask = np.isnan(new_flux)
-            )
-        case sp.SpectrumCollection:
-            new_spectrum = sp.SpectrumCollection(
-                spectral_axis= spectrum.spectral_axis,
-                flux= new_flux * spectrum.flux.unit,
-                uncertainty= new_uncertainty,
-                meta= spectrum.meta.copy() if spectrum.meta is not None else None,
-                mask = np.isnan(new_flux)
-            )
-        case _:
-            raise NotImplementedError('Requested format is not available')
+    if type(spectrum) == sp.Spectrum1D:
+        new_spectrum = sp.Spectrum1D(
+            spectral_axis= spectrum.spectral_axis,
+            flux= new_flux * spectrum.flux.unit,
+            uncertainty= new_uncertainty,
+            meta= spectrum.meta.copy() if spectrum.meta is not None else None,
+            mask = np.isnan(new_flux)
+        )
+    elif type(spectrum) == sp.SpectrumCollection:
+        new_spectrum = sp.SpectrumCollection(
+            spectral_axis= spectrum.spectral_axis,
+            flux= new_flux * spectrum.flux.unit,
+            uncertainty= new_uncertainty,
+            meta= spectrum.meta.copy() if spectrum.meta is not None else None,
+            mask = np.isnan(new_flux)
+        )
+    else:
+        raise NotImplementedError('Requested format is not available')
     return new_spectrum
 
 #%% Load spectrum
@@ -168,7 +167,7 @@ def load_spectrum(filename: str) -> sp.Spectrum1D | sp.SpectrumCollection:
     else:
         raise KeyError("Not a viable format of spectra.")
     
-    spectrum = _replace_nonpositive_with_nan(spectrum)
+    # spectrum = _replace_nonpositive_with_nan(spectrum)
     return spectrum
 
 #%% Load S1D spectrum

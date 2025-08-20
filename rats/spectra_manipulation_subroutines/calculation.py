@@ -350,8 +350,13 @@ def _calculate_master(
                 sn_type= sn_type
                 )
         case 'median', sp.Spectrum1D:
-            logger.critical('Median master is not implemented yet! Returning')
-            raise NotImplementedError('Median master is not implemented yet!')
+            master = _calculate_median_master(
+                spectrum_list= spectrum_list,
+                spectrum_type= spectrum_type,
+                night= night,
+                num_night= num_night,
+                rf= rf,
+                )
         case 'mean' | 'average', sp.Spectrum1D:
             master = _calculate_mean_master(
                 spectrum_list= spectrum_list,
@@ -531,6 +536,56 @@ def _calculate_mean_master(spectrum_list: sp.SpectrumList,
         'night': night,
         'sn_type': sn_type,
         'method': 'average',
+        'type': spectrum_type,
+        })
+    return master
+
+# vaulato
+def _calculate_median_master(spectrum_list: sp.SpectrumList,
+                           spectrum_type: str = '',
+                           night: str = '',
+                           num_night: str = '',
+                           rf: str = '',
+                           ) -> sp.Spectrum1D:
+    """
+    Calculates a mean master from a spectrum list of sp.Spectrum1D for emission spectroscopy.
+
+    Parameters
+    ----------
+    spectrum_list : sp.SpectrumList
+        Spectrum list which holds all the Spectrum1D spectra.
+    spectrum_type : str, optional
+        Which type of master is being calculated, by default ''
+    night : str, optional
+        For which night is the master calculated, by default ''
+    num_night : str, optional
+        What is the number of night for which the master has been calculated, by default ''
+    rf : str, optional
+        Rest frame in which the master is calculated, by default ''
+
+    Returns
+    -------
+    master : sp.Spectrum1D
+        Median master spectrum.
+    """
+    
+    median_flux = np.nanmedian(np.asarray([item.flux for item in spectrum_list]),
+                               axis=0)
+    master = sp.Spectrum1D(
+        spectral_axis= spectrum_list[0].spectral_axis,
+        flux= median_flux * spectrum_list[0].flux.unit,
+        uncertainty= StdDevUncertainty(np.zeros_like(median_flux)),
+        meta= {},
+        ) 
+    
+    if master.meta is None:
+        raise ValueError('Master meta is not defined.')
+    
+    master.meta.update({
+        'rf': rf,
+        'num_night': num_night,
+        'night': night,
+        'method': 'median',
         'type': spectrum_type,
         })
     return master

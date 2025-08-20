@@ -707,19 +707,160 @@ def finder(array_original: np.ndarray,
     return closest_indices
 
 # %% shift_spectrum
+
+# def _shift_spectrum(spectrum: sp.Spectrum1D | sp.SpectrumCollection,
+#                     velocities: list
+#                     ) -> sp.Spectrum1D | sp.SpectrumCollection:
+#     """
+#     Shifts spectrum by a list of velocities.
+#     Parameters
+#     ----------
+#     spectrum : sp.Spectrum1D | sp.SpectrumCollection
+#         Spectrum to shift. The output will be the same as input.
+#     velocities : list
+#         Velocity list to shift by. Must be a list of astropy Quantities in the units of velocity.
+#     Returns
+#     -------
+#     new_spectrum : sp.Spectrum1D | sp.SpectrumCollection
+#         Shifted spectrum, interpolated to the old wavelength grid.
+#     """
+#     if spectrum.spectral_axis is None:
+#         raise ValueError('The spectral axis is not defined.')
+#     else:
+#         if spectrum.spectral_axis.unit is None:
+#             raise ValueError('The spectral axis unit is not defined.')
+#     # If spectral axis is in velocity space
+#     if spectrum.spectral_axis.unit.is_equivalent(u.km / u.s): #type: ignore
+#         new_x_axis = spectrum.spectral_axis.to_value(u.km / u.s) #type: ignore
+#         for velocity in velocities:
+#             new_x_axis = new_x_axis + velocity.to(u.km / u.s).value #type: ignore
+#     # If spectral axis is in wavelength space
+#     elif spectrum.spectral_axis.unit.is_equivalent(u.AA): #type: ignore
+#         # Initiation of the term (1 since we are dividing/multiplying the term)
+#         term = 1
+#         # To factor all velocities (replace with relativistic one?)
+#         for velocity in velocities:
+#             # Divide as the velocities are in opposite sign
+#             term = term / (1 + velocity.to(u.m / u.s) / con.c) #type: ignore
+#         new_x_axis = spectrum.spectral_axis * term
+#     else:
+#         raise ValueError(
+#             f'The unit of velocities is wrong. The units of velocities is {[velocity.unit.is_equivalent(u.AA) for velocity in velocities]}') #type: ignore
+#     # Mask handling
+#     # Combine the mask arrays of flux and errors
+#     mask_flux = ~np.isfinite(spectrum.flux)
+#     if spectrum.uncertainty is not None:
+#         mask_err = ~np.isfinite(spectrum.uncertainty.array)
+#         mask = np.logical_or(mask_flux, mask_err)
+#         interpolate_error = sci.interpolate.CubicSpline(new_x_axis[~mask],
+#                                                 spectrum.uncertainty.array[~mask]**2,
+#                                                 extrapolate=False)
+#     else:
+#         mask = mask_flux
+#         raise ValueError('The uncertainty is not defined.')
+#     interpolate_flux = sci.interpolate.CubicSpline(new_x_axis[~mask],
+#                                                     spectrum.flux[~mask],
+#                                                     extrapolate=False)
+#     new_flux = interpolate_flux(spectrum.spectral_axis)
+#     import warnings
+#     with warnings.catch_warnings():
+#         warnings.simplefilter("ignore")
+#         new_uncertainty = np.sqrt(interpolate_error(spectrum.spectral_axis))
+#     new_mask_flux = np.isnan(new_flux)
+#     new_mask_err = np.isnan(new_uncertainty)
+#     new_mask = np.logical_or(new_mask_flux, new_mask_err)
+#     new_uncertainty = astropy.nddata.StdDevUncertainty(
+#         new_uncertainty)  # Interpolate on the old wave_grid
+#     # Create new spectrum
+#     if isinstance(spectrum, sp.Spectrum1D):
+#         new_spectrum = sp.Spectrum1D(
+#             spectral_axis=spectrum.spectral_axis,
+#             flux=new_flux * spectrum.flux.unit,
+#             uncertainty=new_uncertainty,
+#             meta=spectrum.meta.copy() if spectrum.meta else {},
+#             mask=new_mask,
+#         )
+#     elif isinstance(spectrum, sp.SpectrumCollection):
+#         logger.warning(
+#             'Spectral Collection format has been untested, please verify')
+#         new_spectrum = sp.SpectrumCollection(
+#             spectral_axis=spectrum.spectral_axis,
+#             flux=new_flux * spectrum.flux.unit,
+#             uncertainty=new_uncertainty,
+#             meta=spectrum.meta.copy() if spectrum.meta else {},
+#             mask=new_mask,
+#         )
+#         logger.info('Finished correctly')
+#     if sum(mask) != 0:
+#         masking_region = mask_shift(
+#             new_x_axis,
+#             mask
+#         )
+#         new_spectrum = exciser_fill_with_nan(new_spectrum, masking_region)
+#     return new_spectrum
+
+
+# def mask_shift(new_x_axis: sp.SpectralAxis, mask: np.ndarray) -> sp.SpectralRegion:
+#     """
+#     Adjusts the mask to the new x-axis and creates a SpectralRegion object.
+#     Parameters:
+#     new_x_axis (Any): The new x-axis with bin edges.
+#     mask (np.ndarray): A boolean array indicating the mask.
+#     Returns:
+#     sp.SpectralRegion: The combined spectral region after applying the mask shift.
+#     """
+#     bin_edges = np.array(new_x_axis.bin_edges) * new_x_axis.bin_edges.unit
+#     a, b = bin_edges[:-1][mask], bin_edges[1:][mask]
+#     test_mask = a - np.roll(b, 1) == 0
+#     left_regions, right_regions = a[~test_mask], np.roll(
+#         np.roll(b, 1)[~test_mask], -1)
+#     masking_region = sp.SpectralRegion(left_regions[0], right_regions[0])
+#     for left, right in zip(left_regions[1:], right_regions[1:]):
+#             masking_region += sp.SpectralRegion(left, right)
+#     return masking_region
+
+
+
+
+############## TEST MASK SHIFTING VAULATO
+
+
+def mask_shift(new_x_axis: sp.SpectralAxis, mask: np.ndarray, n_expand: int = 5) -> sp.SpectralRegion:
+    """
+    Adjusts the mask to the new x-axis and creates a SpectralRegion object.
+    Parameters:
+    new_x_axis (Any): The new x-axis with bin edges.
+    mask (np.ndarray): A boolean array indicating the mask.
+    n_expand (int): Number of pixels to expand the mask on each side.
+    Returns:
+    sp.SpectralRegion: The combined spectral region after applying the mask shift.
+    """
+    # First expand the mask by n pixels
+    if n_expand > 0:
+        from scipy.ndimage import binary_dilation
+        structure = np.ones(2 * n_expand + 1)  # Dilation kernel
+        mask = binary_dilation(mask, structure=structure)
+    bin_edges = np.array(new_x_axis.bin_edges) * new_x_axis.bin_edges.unit
+    a, b = bin_edges[:-1][mask], bin_edges[1:][mask]
+    test_mask = a - np.roll(b, 1) == 0
+    left_regions, right_regions = a[~test_mask], np.roll(
+        np.roll(b, 1)[~test_mask], -1)
+    masking_region = sp.SpectralRegion(left_regions[0], right_regions[0])
+    for left, right in zip(left_regions[1:], right_regions[1:]):
+        masking_region += sp.SpectralRegion(left, right)
+    return masking_region
+
 def _shift_spectrum(spectrum: sp.Spectrum1D | sp.SpectrumCollection,
                     velocities: list
                     ) -> sp.Spectrum1D | sp.SpectrumCollection:
     """
     Shifts spectrum by a list of velocities.
-
     Parameters
     ----------
     spectrum : sp.Spectrum1D | sp.SpectrumCollection
         Spectrum to shift. The output will be the same as input.
     velocities : list
         Velocity list to shift by. Must be a list of astropy Quantities in the units of velocity.
-
     Returns
     -------
     new_spectrum : sp.Spectrum1D | sp.SpectrumCollection
@@ -730,7 +871,6 @@ def _shift_spectrum(spectrum: sp.Spectrum1D | sp.SpectrumCollection,
     else:
         if spectrum.spectral_axis.unit is None:
             raise ValueError('The spectral axis unit is not defined.')
-    
     # If spectral axis is in velocity space
     if spectrum.spectral_axis.unit.is_equivalent(u.km / u.s): #type: ignore
         new_x_axis = spectrum.spectral_axis.to_value(u.km / u.s) #type: ignore
@@ -752,37 +892,27 @@ def _shift_spectrum(spectrum: sp.Spectrum1D | sp.SpectrumCollection,
     # Combine the mask arrays of flux and errors
     mask_flux = ~np.isfinite(spectrum.flux)
     if spectrum.uncertainty is not None:
-        mask_err = ~np.isfinite(spectrum.uncertainty.array) 
+        mask_err = ~np.isfinite(spectrum.uncertainty.array)
         mask = np.logical_or(mask_flux, mask_err)
-        
-        interpolate_error = sci.interpolate.CubicSpline(new_x_axis[~mask],
+        interpolate_error = sci.interpolate.PchipInterpolator(new_x_axis[~mask],
                                                 spectrum.uncertainty.array[~mask]**2,
                                                 extrapolate=False)
     else:
         mask = mask_flux
         raise ValueError('The uncertainty is not defined.')
-        
-
-    interpolate_flux = sci.interpolate.CubicSpline(new_x_axis[~mask],
-                                                   spectrum.flux[~mask],
-                                                   extrapolate=False)
-    
-    
-
+    interpolate_flux = sci.interpolate.PchipInterpolator(new_x_axis[~mask],
+                                                spectrum.flux[~mask],
+                                                extrapolate=False)
     new_flux = interpolate_flux(spectrum.spectral_axis)
-
     import warnings
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         new_uncertainty = np.sqrt(interpolate_error(spectrum.spectral_axis))
-
     new_mask_flux = np.isnan(new_flux)
     new_mask_err = np.isnan(new_uncertainty)
     new_mask = np.logical_or(new_mask_flux, new_mask_err)
-
     new_uncertainty = astropy.nddata.StdDevUncertainty(
         new_uncertainty)  # Interpolate on the old wave_grid
-
     # Create new spectrum
     if isinstance(spectrum, sp.Spectrum1D):
         new_spectrum = sp.Spectrum1D(
@@ -806,35 +936,13 @@ def _shift_spectrum(spectrum: sp.Spectrum1D | sp.SpectrumCollection,
     if sum(mask) != 0:
         masking_region = mask_shift(
             new_x_axis,
-            mask
+            mask,
+            n_expand = 0
         )
         new_spectrum = exciser_fill_with_nan(new_spectrum, masking_region)
-
     return new_spectrum
 
 
-def mask_shift(new_x_axis: sp.SpectralAxis, mask: np.ndarray) -> sp.SpectralRegion:
-    """
-    Adjusts the mask to the new x-axis and creates a SpectralRegion object.
-
-    Parameters:
-    new_x_axis (Any): The new x-axis with bin edges.
-    mask (np.ndarray): A boolean array indicating the mask.
-
-    Returns:
-    sp.SpectralRegion: The combined spectral region after applying the mask shift.
-    """
-    bin_edges = np.array(new_x_axis.bin_edges) * new_x_axis.bin_edges.unit
-    a, b = bin_edges[:-1][mask], bin_edges[1:][mask]
-    test_mask = a - np.roll(b, 1) == 0
-    left_regions, right_regions = a[~test_mask], np.roll(
-        np.roll(b, 1)[~test_mask], -1)
-
-    masking_region = sp.SpectralRegion(left_regions[0], right_regions[0])
-    for left, right in zip(left_regions[1:], right_regions[1:]):
-            masking_region += sp.SpectralRegion(left, right)
-
-    return masking_region
 
 
 # %% interpolate2commonframe
@@ -1192,7 +1300,8 @@ def _normalize_spectrum_quantile(spectrum: sp.Spectrum1D | sp.SpectrumCollection
     # Dealing with endianness of arrays for pandas
     new_array = np.asarray(spectrum.flux.value)
     if new_array.dtype.byteorder != '=':
-        new_array = new_array.byteswap().newbyteorder()
+        new_array = new_array.byteswap().view(new_array.dtype.newbyteorder('='))
+
 
     normalization_function = pd.Series(new_array).rolling(window_size,
                                                           min_periods=1,
@@ -1339,7 +1448,6 @@ def replace_flux_units(spectra: sp.SpectrumList | sp.Spectrum1D | sp.SpectrumCol
         raise TypeError('Spectrum type is wrong')
 # %% cosmic_correction
 
-
 @time_function
 @progress_tracker
 @save_and_load
@@ -1369,6 +1477,243 @@ def cosmic_correction_all(spec_list, force_load=False, force_skip=False) -> sp.S
         new_spec_list.append(cosmic_corrected)
     new_spec_list = sum(new_spec_list, [])
     return new_spec_list
+
+#%% PCA correction
+## vaulato
+
+from sklearn.decomposition import PCA
+
+def apply_pca(spectrum_list: sp.SpectrumList,
+              ncomps: int,
+              force_load: bool = False,
+              force_skip: bool = False,
+              pkl_name: str = 'PCA_corrected.pkl'
+              ) -> sp.SpectrumList:
+    """
+    Apply PCA to a list of spectra, subtract PCA components, return corrected spectra.
+    """
+    print('---------------------------------------------------')
+    print("Number of principal components currently used = ", ncomps)
+    print('---------------------------------------------------')
+    
+    if len(spectrum_list) == 0:
+        raise ValueError("Input spectrum list is empty.")
+
+    n_spectra = len(spectrum_list)
+    n_wave = len(spectrum_list[0].flux.value)
+
+    matrix = np.zeros((n_spectra, n_wave))
+
+    for i, s in enumerate(spectrum_list):
+        flux = s.flux.value
+        if len(flux) != n_wave:
+            raise ValueError(f"Spectrum {i} has inconsistent shape.")
+        matrix[i, :] = flux
+
+    # Remove spectra that are entirely NaN
+    valid_rows = ~np.all(np.isnan(matrix), axis=1)
+    if not np.any(valid_rows):
+        raise ValueError("All spectra are completely NaN — nothing to do.")
+
+    matrix = matrix[valid_rows, :]
+    valid_spectra = [spectrum_list[i] for i, valid in enumerate(valid_rows) if valid]
+
+    # Detect columns (wavelength bins) that are fully NaN
+    col_nan = np.all(np.isnan(matrix), axis=0)
+    if np.any(col_nan):
+        print(f"Dropping {np.sum(col_nan)} wavelength bins with all NaNs.")
+        print('---------------------------------------------------')
+        matrix = matrix[:, ~col_nan]
+
+    # Fill remaining NaNs in partially missing columns
+    col_mean = np.nanmean(matrix, axis=0)
+    inds = np.where(np.isnan(matrix))
+    matrix[inds] = np.take(col_mean, inds[1])
+
+    # Center data
+    matrix -= np.mean(matrix, axis=0)
+
+    # PCA
+    pca = PCA(n_components=ncomps)
+    pcs = pca.fit_transform(matrix)
+    components = pca.components_
+
+    # Rebuild PCA contribution
+    reconstructed = np.dot(pcs, components) + pca.mean_
+
+    # Subtract PCA from original matrix
+    corrected_matrix = matrix - reconstructed 
+
+    # Write corrected fluxes back to valid_spectra
+    full_wave_mask = ~col_nan
+    from specutils import Spectrum1D
+
+    corrected_spectra = []
+
+    for i, s in enumerate(valid_spectra):
+        corrected_flux = np.full_like(s.flux.value, np.nan)
+        corrected_flux[full_wave_mask] = corrected_matrix[i, :]
+        corrected_spectrum = sp.Spectrum1D(
+            flux=corrected_flux * u.Unit(s.flux.unit),#s.flux.unit,
+            spectral_axis=s.spectral_axis,
+            uncertainty=astropy.nddata.StdDevUncertainty(s.uncertainty.array),
+            meta = s.meta
+    )
+        corrected_spectra.append(corrected_spectrum)
+        
+
+    return corrected_spectra
+
+@save_and_load
+def apply_pca_all(
+    spec_list: sp.SpectrumList,
+    ncomps: int,
+    force_load: bool = False,
+    force_skip: bool = False,
+    pkl_name: str = 'PCA_corrected.pkl'
+    ) -> sp.SpectrumList:
+    """
+    Apply PCA correction to spectra, treating each night separately.
+
+    Parameters
+    ----------
+    spec_list : sp.SpectrumList
+        Input spectra list (with 'Night_num' in meta).
+
+    Returns
+    -------
+    corrected_spec_list : sp.SpectrumList
+        PCA-corrected spectra, combined over all nights.
+    """
+    # Determine number of nights
+    num_nights = spec_list[-1].meta['Night_num']
+    corrected_spec_list = sp.SpectrumList()
+
+    for ni in range(num_nights):
+        print(f"\n=== Processing Night {ni+1} ===")
+        # Select spectra for this night
+        sublist = get_sublist(spec_list, 'Night_num', ni+1)
+
+        # Apply PCA on this night's spectra
+        corrected_sublist = apply_pca(
+            sublist,
+            ncomps=ncomps,
+            force_load=force_load,
+            force_skip=force_skip,
+            pkl_name=pkl_name.replace(".pkl", f"_night{ni+1}.pkl")
+        )
+
+        # Append results
+        corrected_spec_list.extend(corrected_sublist)
+
+    # Sort or preserve order if needed
+    return corrected_spec_list
+
+
+#%% Masking telluric emission OH lines 
+## vaulato
+
+from astropy.table import Table
+# speed of light in km/s
+cLight_km = 299792.458
+
+def build_OH_spectral_regions(
+    linelist_path: str = '',
+    mask_width_const: float = 0.2, # default mask_width_const
+    mask_width_mult: float = 0.01, # default mask_width_mult
+    line_strength_cutoff=0.0,
+    RV_shift=0
+    ) -> sp.SpectrumList:
+    """
+    Build a list of SpectralRegion objects masking OH lines.
+    
+    Parameters
+    ----------
+    linelist_path : str
+        Full path to the OH line list CSV file.
+    mask_width_const : float
+        Constant width to mask around each line center [Å].
+    mask_width_mult : float
+        Additional width proportional to sqrt(strength).
+    line_strength_cutoff : float
+        Fraction of maximum strength to consider lines.
+    RV_shift : float
+        Radial velocity shift in km/s.
+    
+    Returns
+    -------
+    list of SpectralRegion
+        List of regions to mask.
+    """
+    oh_table = Table.read(linelist_path)
+    wave1 = np.array(oh_table['lambda1']) #/ 1e4  # Angstrom -> micron
+    wave2 = np.array(oh_table['lambda2']) #/ 1e4
+    strength = np.array(oh_table['Flux'])
+    
+    if RV_shift:
+        factor = 1.0 + RV_shift / cLight_km
+        wave1 *= factor
+        wave2 *= factor
+
+    keep = np.where(strength / strength.max() > line_strength_cutoff)[0]
+
+    regions = []
+    for i in keep:
+        for w in (wave1[i], wave2[i]):
+            half_width = mask_width_const + np.sqrt(strength[i]) * mask_width_mult
+            center = w * u.AA
+            width = half_width * u.AA
+            region = sp.SpectralRegion(center - width, center + width)
+            regions.append(region)
+    return regions
+
+
+def mask_OH_lines_in_spectrum_list(
+        spectrum_list: sp.SpectrumList,
+        linelist_path: str = '',
+        mask_width_const: float = 0.2, # default mask_width_const
+        mask_width_mult: float = 0.001, # default mask_width_mult
+        line_strength_cutoff=0.0,
+        RV_shift=0,
+        pkl_name: str = 'OH_lines_masked.pkl'
+        ) -> sp.SpectrumList:
+    """
+    Mask OH lines in a SpectrumList using a tabulated linelist.
+    
+    Parameters
+    ----------
+    spec_list : SpectrumList
+        Input list of spectra to mask.
+    linelist_path : str
+        Path to the OH linelist CSV.
+    mask_width_const, mask_width_mult, line_strength_cutoff, RV_shift
+        Passed through to build_OH_spectral_regions.
+    
+    Returns
+    -------
+    SpectrumList
+        New list of spectra with OH regions masked.
+    """
+    regions = build_OH_spectral_regions(
+        linelist_path,
+        mask_width_const,
+        mask_width_mult,
+        line_strength_cutoff,
+        RV_shift
+        )
+    
+    OH_masked_spec_list = sp.SpectrumList()
+    
+    for spec in spectrum_list:
+        # excise each region sequentially
+        masked_spec = spec
+        
+        for region in regions:
+            masked_spec = exciser_fill_with_nan(masked_spec, region)
+        
+        OH_masked_spec_list.append(masked_spec)
+    
+    return OH_masked_spec_list
 
 
 # %% calculate_master_list
@@ -1466,6 +1811,7 @@ def calculate_master_list(spectrum_list: sp.SpectrumList,
         master_list.append(master_night)
 
     return master_list
+
 # %% wiggle correction
 
 
@@ -1869,6 +2215,7 @@ def shift_list(spectrum_list: sp.SpectrumList,
                                                shift_constant)
             )
     return new_spectrum_list
+
 # %% sort_spec_list
 
 
@@ -1994,7 +2341,7 @@ def velocity_fold_single_spectrum(spectrum: sp.Spectrum1D | sp.SpectrumCollectio
             velocity_domain_single_line(spectrum,
                                         line,
                                         constraint=constraint
-                                        )
+                                       )
         )
 
     spectra_separate_lines = binning_list(spectra_separate_lines)
@@ -2097,3 +2444,99 @@ def inject_planetary_signal(spectrum_list: sp.SpectrumList,
             new_spectrum_list.append(item)
 
     return new_spectrum_list
+
+#%% TEST Inject SCARLET model into data # vaulato 
+
+def inject_SCARLET_model(
+    spectrum_list,                   # List of input spectra
+    scarlet_model_path,             # Path to SCARLET model
+    species='Fe',                   # Which species to inject (e.g., 'Fe')
+    resolution=120000,              # Target resolution (e.g., HARPS = 120000)
+    injection_factor=1,             # +1 = normal, -1 = negative injection
+    net_shift_offset=-7.8,          # Offset to shift injected RV grid [km/s]
+    planet_params=None              # Planet parameters object (planet_parameters())
+):
+    import numpy as np
+    import matplotlib.pyplot as plt
+    from astropy import units as u
+    from astropy.table import Table
+    import specutils.spectra.spectrum_list as sp
+    
+
+    if planet_params is None:
+        planet_params = planet_parameters()
+
+    # Extract BJDs from spectra
+    bjds = np.array([s.meta['bjd'].value for s in spectrum_list], dtype=float)
+    nexposures = len(bjds)
+    npixels = len(spectrum_list[0].spectral_axis)
+
+    # Load SCARLET model
+    model = Table.read(scarlet_model_path, format='ascii.ecsv', delimiter=',')
+    model_wave = (model['wave'].data * u.um).to(u.AA)
+    model_flux = model[f'dppm[{species}]'].data
+
+    # Degrade resolution
+    planet_model_wave, broadened_model_flux = BroadenSpecQuick(
+        wave=model_wave,
+        flux=model_flux,
+        end_resolution=resolution
+    )
+
+    # Generate Transit Grid
+    ConstTransitGrid = GenTransitGrid(
+        planet_params,
+        bjds,
+        planet_model_wave,
+        broadened_model_flux * np.abs(injection_factor)
+    )
+
+    if np.sign(injection_factor) != 1:
+        intransit = np.where(ConstTransitGrid[:, 0] != 1.)[0]
+        ConstTransitGrid[intransit, :] = 2 - ConstTransitGrid[intransit, :]
+
+    # Calculate orbital phase and velocity
+    perDay = planet_params.per / 86400  # seconds to days
+    planet_phases = ((bjds - planet_params.tt) / perDay) % 1
+    phases = flip_transit_phases(planet_phases)
+    planet_vels = planet_params.Kp * np.sin(2 * np.pi * planet_phases)
+    net_pla_shifts = planet_vels + net_shift_offset  # [km/s]
+
+    # Doppler shift wavelength grid for each exposure
+    planet_wave_matrix = planet_model_wave * (1 + net_pla_shifts[:, None] / 299792.458)
+
+    # Build the transit matrix by interpolating onto each exposure's wavelength grid
+    transit_mat = np.zeros((nexposures, npixels))
+    for i in range(nexposures):
+        transit_mat[i] = np.interp(
+            spectrum_list[i].spectral_axis.value,
+            planet_wave_matrix[i],
+            ConstTransitGrid[i]
+        )
+
+    # Wrap in adapted models
+    adapted_models = sp.SpectrumList([
+        sp.Spectrum1D(
+            flux=transit_mat[i] * u.dimensionless_unscaled,
+            spectral_axis=spectrum_list[i].spectral_axis
+        ) for i in range(nexposures)
+    ])
+
+    # Inject model into data
+    injected_spec_list = sp.SpectrumList()
+    for model_spec, original_spec in zip(adapted_models, spectrum_list):
+        injected = sp.Spectrum1D(
+            flux=original_spec.flux * (model_spec.flux - (injection_factor * (1 - model_spec.flux))),
+            spectral_axis=original_spec.spectral_axis,
+            uncertainty=original_spec.uncertainty,
+            meta=original_spec.meta.copy()
+        )
+        injected_spec_list.append(injected)
+
+    return injected_spec_list, adapted_models
+
+
+
+
+
+
